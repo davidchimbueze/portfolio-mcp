@@ -13,6 +13,7 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.avif': 'image/avif',
+  '.svg': 'image/svg+xml',
   '.mp4': 'video/mp4',
   '.pdf': 'application/pdf',
 };
