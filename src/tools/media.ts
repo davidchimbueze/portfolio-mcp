@@ -4,6 +4,9 @@ import type { Config } from '../config.js';
 import type { ToolRegistrar } from '../guardrails.js';
 import {
   ALLOWED_MEDIA_MIME_TYPES,
+  importGitHubMediaSchema,
+  mediaFitModeSchema,
+  mediaFrameBgSchema,
   mediaRoleSchema,
   presignSiteMediaSchema,
   projectMediaRoleSchema,
@@ -110,6 +113,8 @@ export function registerMediaTools(
         caption: z.string().max(300).default(''),
         role: projectMediaRoleSchema.default('gallery'),
         isPublicCover: z.boolean().default(false),
+        fitMode: mediaFitModeSchema.default('auto'),
+        frameBg: mediaFrameBgSchema.default('auto'),
         filename: z.string().min(1).max(255).optional(),
         mimeType: z.enum(ALLOWED_MEDIA_MIME_TYPES).optional(),
       }),
@@ -131,6 +136,8 @@ export function registerMediaTools(
           caption: args.caption,
           role: args.role,
           isPublicCover: args.isPublicCover,
+          fitMode: args.fitMode,
+          frameBg: args.frameBg,
         };
 
         const presigned = await client.request<{
@@ -158,6 +165,59 @@ export function registerMediaTools(
           asset,
           uploadedFrom: upload.absolutePath,
           note: 'Media registered. If the project is published and public, the live snapshot was refreshed automatically.',
+        };
+      })
+  );
+
+  server.registerTool(
+    'project_media_list_github',
+    {
+      title: 'Browse GitHub repository media files',
+      description:
+        'Lists directories and files inside a project’s linked GitHub repository (via GET /api/admin/projects/:id/github-media) so you can pick an image to import with project_media_import_github. Read-only.',
+      inputSchema: z.object({
+        projectId: z.string().uuid(),
+        branch: z.string().min(1).max(200).optional(),
+        path: z.string().max(500).optional().describe('Repository subfolder path (empty for root).'),
+      }),
+      annotations: READ_ONLY,
+    },
+    async (args) =>
+      runTool(async () => {
+        const result = await client.request<unknown>(
+          `/api/admin/projects/${args.projectId}/github-media`,
+          {
+            query: {
+              branch: args.branch,
+              path: args.path,
+            },
+          }
+        );
+        return result;
+      })
+  );
+
+  server.registerTool(
+    'project_media_import_github',
+    {
+      title: 'Import project media from GitHub repository',
+      description:
+        'Downloads an image directly from the project’s linked GitHub repository, normalizes it, stores it in object storage, and registers it as a project media asset (POST /api/admin/projects/:id/media/from-github).',
+      inputSchema: importGitHubMediaSchema.extend({
+        projectId: z.string().uuid(),
+      }),
+      annotations: MUTATING,
+    },
+    async (args) =>
+      runTool(async () => {
+        const { projectId, ...body } = args;
+        const asset = await client.request<MediaAssetDTO>(
+          `/api/admin/projects/${projectId}/media/from-github`,
+          { method: 'POST', body, timeoutMs: 120_000 }
+        );
+        return {
+          asset,
+          note: 'GitHub media imported. If the project is published and public, the live snapshot was refreshed automatically.',
         };
       })
   );

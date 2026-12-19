@@ -223,6 +223,26 @@ export class PortfolioClient {
     return (await response.json()) as T;
   }
 
+  /** Downloads raw bytes from a presigned object-storage URL without auth headers. */
+  async downloadBinary(url: string, timeoutMs = 180_000): Promise<Buffer> {
+    let response: Response;
+    try {
+      response = await this.fetchWithTimeout(url, { method: 'GET' }, timeoutMs);
+    } catch (error) {
+      throw new PortfolioApiError('Network error while downloading from object storage.', {
+        cause: error,
+      });
+    }
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      throw new PortfolioApiError(
+        `Object storage rejected the download with HTTP ${response.status}.`,
+        { status: response.status, details: detail }
+      );
+    }
+    return Buffer.from(await response.arrayBuffer());
+  }
+
   private buildUrl(
     path: string,
     query?: Record<string, string | number | boolean | null | undefined>

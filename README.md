@@ -84,7 +84,7 @@ You can also keep secrets in `.env` and only set `command`/`args` in the host co
 
 ---
 
-## Tool catalog (40 tools)
+## Tool catalog (47 tools)
 
 | Domain | Tool | Type |
 | --- | --- | --- |
@@ -110,6 +110,8 @@ You can also keep secrets in `.env` and only set `command`/`args` in the host co
 | Metrics | `project_metric_delete` | destructive |
 | Media | `media_list` | read |
 | Media | `project_media_upload_file` | write (compound upload) |
+| Media | `project_media_list_github` | read |
+| Media | `project_media_import_github` | write |
 | Media | `project_media_update` | write |
 | Media | `project_media_reorder` | write |
 | Media | `project_media_delete` | destructive (supports `dryRun`) |
@@ -122,12 +124,17 @@ You can also keep secrets in `.env` and only set `command`/`args` in the host co
 | Snapshots | `snapshot_list` | read |
 | Snapshots | `project_sync_now` | write (async) |
 | Snapshots | `snapshot_get_download_url` | read |
+| Snapshots | `snapshot_restore` | write (downloads, verifies, and clones bundle; supports `dryRun`) |
 | Snapshots | `snapshot_delete` | destructive (supports `dryRun`) |
 | Snapshots | `snapshot_prune` | destructive (defaults to `dryRun: true`) |
 | Sync queue | `sync_queue_list` | read |
 | Sync queue | `sync_queue_cancel` | write |
+| Offsite backups | `offsite_backup_status` | read |
+| Offsite backups | `offsite_backup_schedule_update` | write |
+| Offsite backups | `offsite_backup_run` | write |
 | Settings | `settings_get` | read |
 | Settings | `settings_update` | write |
+| Settings | `settings_layout_update` | write |
 
 ### Resources
 
@@ -176,7 +183,8 @@ Every tool call is written to the audit log with the tool name, outcome, duratio
 - Media uploads, metadata edits, reordering, and deletes on a **published public** project refresh the live snapshot immediately.
 - `project_unpublish` sets publish state to draft but leaves `visibility` unchanged. Pass `visibility: "private"` to `project_update` if you also want to hide the project record.
 - `project_sync_now` is asynchronous and may no-op when tracked branch heads already match the latest snapshot; `sync_queue_list` and `sync_queue_cancel` inspect or unqueue pending work.
-- Snapshot download URLs expire after 300 seconds.
+- Snapshot download URLs expire after 300 seconds; `snapshot_restore` fetches that restore info, downloads the `.bundle`, runs `git bundle verify`, and clones it into `destinationDir` (or previews the commands with `dryRun: true`).
+- `offsite_backup_status`, `offsite_backup_schedule_update`, and `offsite_backup_run` inspect, schedule (monthly day 1–28), and manually trigger secondary Backblaze B2 offsite exports.
 - `portfolio_revalidate` with no arguments rebuilds the manifest; pass `slugs`, `paths`, or `tags` to purge only those Next.js caches.
 
 ---
@@ -219,7 +227,7 @@ DISABLE_BACKGROUND_JOBS=true npm run dev:env --workspace=apps/api
 
 ## Contract source
 
-The Zod schemas in `src/schemas.ts` and DTOs in `src/types.ts` mirror `packages/shared` in the portfolio repository. They are vendored because this package is standalone. If the API contract changes, update both places; `tests/schemas.test.ts` and `tests/server.test.ts` guard the important shapes and the 40-tool surface.
+The Zod schemas in `src/schemas.ts` and DTOs in `src/types.ts` mirror `packages/shared` in the portfolio repository. They are vendored because this package is standalone. If the API contract changes, update both places; `tests/schemas.test.ts` and `tests/server.test.ts` guard the important shapes and the 47-tool surface.
 
 ## Troubleshooting
 

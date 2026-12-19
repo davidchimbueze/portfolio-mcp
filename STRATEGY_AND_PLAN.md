@@ -12,19 +12,19 @@
 
 - **Standalone package.** The MCP lives in `C:\Users\David\Portfolio MCP` and has no build-time dependency on `@portfolio/shared`. The API contract is vendored in `src/schemas.ts` and `src/types.ts`, with tests guarding the important shapes.
 - **Auth implemented and live.** `apps/api` accepts `Authorization: Bearer <token>` verified against `ADMIN_API_TOKEN_HASH` (SHA-256, constant-time). Generate a token pair with `npm run auth:create-token --workspace=apps/api`. `portfolio_health_check` reports `auth: "ok"` against the deployed Render API.
-- **Surface implemented.** 40 tools, 6 resources (5 static + 1 template), and 3 prompts. The catalog in section 2 below is the original 27-tool plan; the shipped surface adds manual projects, section/metric CRUD, media metadata/reorder, snapshot delete/prune, sync queue inspection/cancel, and selective revalidation.
+- **Surface implemented.** 47 tools, 6 resources (5 static + 1 template), and 3 prompts. The catalog in section 2 below is the original 27-tool plan; the shipped surface adds manual projects, section/metric CRUD, media metadata/reorder, GitHub repo media browsing/import, media framing (`fitMode`/`frameBg`), `homeMetricsLimit`, `settings_layout_update`, snapshot download/restore/delete/prune, sync queue inspection/cancel, Backblaze B2 offsite backup status/schedule/run, and selective revalidation.
 - **Safety implemented.** Central guardrail wrapper enforces read-only mode, a rolling write rate limit, protected slugs, upload-root allowlists, publish confirmation, and a redacted JSONL audit log. Read-only/destructive annotations, confirm-by-target on deletes, no automatic mutation retries, and `dryRun` on destructive bulk operations.
 - **API gaps closed.** `0006_manual_projects.sql` makes `github_repo_id` nullable and adds `source`; new endpoints cover `POST /projects/manual`, media `PATCH`/`PUT .../order`, section/metric CRUD, `DELETE /snapshots/:id`, `POST /snapshots/prune`, `GET/DELETE /sync/queue`, and selective `POST /revalidate` targets.
 - **Corrections applied.**
   - Branches use `repoFullName`, not `repo`.
   - Posts use `published: boolean`, not `publishState`.
-  - `settings_update` reads then merges before PUT because the API requires `ownerName`, `headline`, `bioMd`, `skills`, and `contactLinks`.
+  - `settings_update` uses `PATCH /api/admin/settings` for partial updates (including `heroTitle`, `showBio`, and `publicLayout`), and `settings_layout_update` updates `PATCH /api/admin/settings/layout` directly.
   - `project_import` resolves `githubRepoId` and the default branch via `github_list_repos`.
   - `project_update` and `project_refresh_from_github` do not publish; `project_publish` is required.
   - Bulk import compares the request with the response to report silently skipped repositories.
   - `portfolio://manifest` needs `PORTFOLIO_MANIFEST_URL`.
-- **Verified.** 43 unit/integration tests pass; typecheck, lint, and build are clean. The built stdio server lists all 40 tools/resources/prompts, and read-only live checks pass against the deployed API (`health`, `project_list`, `sync_queue_list`, `settings_get`, `post_list`, `snapshot_prune` dry run, `project_delete` dry run).
-- **Still pending.** Exercise write/media tools against the live API (needs explicit approval or a Neon branch). Optional later work: remote Streamable HTTP transport and snapshot restore.
+- **Verified.** 48 unit/integration tests pass; typecheck, lint, and build are clean. The built stdio server lists all 47 tools/resources/prompts, `snapshot_restore` was verified end-to-end against a live `.bundle` snapshot, and read-only live checks pass against the deployed API (`health`, `project_list`, `sync_queue_list`, `settings_get`, `post_list`, `snapshot_prune` dry run, `project_delete` dry run).
+- **Still pending.** Exercise write/media tools against the live API (needs explicit approval or a Neon branch). Optional later work: remote Streamable HTTP transport.
 
 ---
 

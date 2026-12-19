@@ -42,11 +42,61 @@ export const contactLinkSchema = z.object({
   url: z.string().url(),
 });
 
+export const publicNavItemSchema = z.object({
+  id: z.string().min(1).max(40),
+  label: z.string().min(1).max(60),
+  href: z.string().min(1).max(300),
+  enabled: z.boolean(),
+});
+
+export const publicSectionConfigSchema = z.object({
+  id: z.enum(['hero', 'about', 'work', 'index', 'writing', 'contact']),
+  enabled: z.boolean(),
+  eyebrow: z.string().max(80).optional(),
+  heading: z.string().max(160).optional(),
+  primaryCtaLabel: z.string().max(80).optional(),
+  primaryCtaHref: z.string().max(300).optional(),
+  secondaryCtaLabel: z.string().max(80).optional(),
+  showSecondaryCta: z.boolean().optional(),
+  showPortrait: z.boolean().optional(),
+  showAvailability: z.boolean().optional(),
+  showSkills: z.boolean().optional(),
+  showSocialLinks: z.boolean().optional(),
+  itemLimit: z.number().int().min(0).max(20).optional(),
+});
+
+export const publicLayoutSchema = z.object({
+  sections: z.array(publicSectionConfigSchema).min(1).max(10),
+  header: z.object({
+    showHeadline: z.boolean(),
+    showAvailability: z.boolean(),
+    showContactButton: z.boolean(),
+    contactButtonLabel: z.string().min(1).max(60),
+    navItems: z.array(publicNavItemSchema).max(12),
+  }),
+  footer: z.object({
+    copyrightText: z.string().max(200),
+    showBackToTop: z.boolean(),
+    backToTopLabel: z.string().min(1).max(60),
+    showAdminLink: z.boolean().optional(),
+    adminLinkLabel: z.string().max(40).optional(),
+  }),
+  writingPage: z
+    .object({
+      eyebrow: z.string().max(80),
+      heading: z.string().max(160),
+      subtitle: z.string().max(300),
+    })
+    .optional(),
+});
+
 export const updateSiteSettingsSchema = z.object({
   ownerName: z.string().min(1).max(120),
   headline: z.string().min(1).max(200),
+  heroTitle: z.string().max(160).optional(),
   tagline: z.string().max(300).optional(),
   bioMd: z.string().max(10_000),
+  showBio: z.boolean().optional(),
   location: z.string().max(120).optional(),
   timezone: z.string().max(80).optional(),
   availabilityStatus: z.enum(['open', 'limited', 'unavailable']).optional(),
@@ -58,6 +108,7 @@ export const updateSiteSettingsSchema = z.object({
   seoTitle: z.string().max(160).optional(),
   seoDescription: z.string().max(300).optional(),
   themeAccent: z.string().max(32).optional(),
+  publicLayout: publicLayoutSchema.optional(),
   githubInstallationId: z.number().int().positive().nullable().optional(),
 });
 
@@ -97,6 +148,7 @@ export const updateProjectSchema = z.object({
   startedOn: z.string().max(40).optional(),
   endedOn: z.string().max(40).optional(),
   featured: z.boolean().optional(),
+  homeMetricsLimit: z.number().int().min(0).max(20).optional(),
   sortOrder: z.number().int().min(0).optional(),
   techStack: z.array(z.string().min(1).max(60)).max(30).optional(),
   liveUrl: z.string().max(300).optional(),
@@ -130,6 +182,7 @@ export const createProjectSchema = z.object({
   startedOn: z.string().max(40).default(''),
   endedOn: z.string().max(40).default(''),
   featured: z.boolean().default(false),
+  homeMetricsLimit: z.number().int().min(0).max(20).optional(),
   sortOrder: z.number().int().min(0).default(0),
   techStack: z.array(z.string().min(1).max(60)).max(30).default([]),
   liveUrl: z.string().max(300).default(''),
@@ -180,6 +233,15 @@ export const mediaRoleSchema = z.enum([
   'og',
 ]);
 
+export const mediaFitModeSchema = z.enum(['auto', 'cover', 'contain', 'natural']);
+export const mediaFrameBgSchema = z
+  .string()
+  .trim()
+  .regex(
+    /^(auto|surface|white|dark|#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6})$/,
+    'Must be auto, surface, white, dark, or a hex color'
+  );
+
 export const presignMediaSchema = z.object({
   filename: z.string().min(1).max(255),
   mimeType: z.enum(ALLOWED_MEDIA_MIME_TYPES),
@@ -188,11 +250,32 @@ export const presignMediaSchema = z.object({
   caption: z.string().max(300).default(''),
   role: mediaRoleSchema.default('gallery'),
   isPublicCover: z.boolean().default(false),
+  fitMode: mediaFitModeSchema.default('auto'),
+  frameBg: mediaFrameBgSchema.default('auto'),
 });
 
 export const confirmMediaSchema = presignMediaSchema.extend({
   assetId: z.string().uuid(),
   objectKey: z.string().min(1),
+});
+
+export const importGitHubMediaSchema = z.object({
+  path: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .refine(
+      (p) => !p.startsWith('/') && !p.includes('..') && !p.includes('\\'),
+      'Invalid repository file path'
+    ),
+  branch: z.string().trim().min(1).max(200).optional(),
+  altText: z.string().max(300).default(''),
+  caption: z.string().max(300).default(''),
+  role: z.enum(['cover', 'gallery', 'architecture']).default('gallery'),
+  isPublicCover: z.boolean().default(false),
+  fitMode: mediaFitModeSchema.default('auto'),
+  frameBg: mediaFrameBgSchema.default('auto'),
 });
 
 /** Project media roles: site identity roles are not valid for project assets. */
@@ -205,6 +288,8 @@ export const updateMediaSchema = z.object({
   role: projectMediaRoleSchema.optional(),
   sortOrder: z.number().int().min(0).max(10_000).optional(),
   isPublicCover: z.boolean().optional(),
+  fitMode: mediaFitModeSchema.optional(),
+  frameBg: mediaFrameBgSchema.optional(),
 });
 
 export const reorderMediaSchema = z.object({
@@ -265,6 +350,48 @@ export const pruneSnapshotsSchema = z.object({
   dryRun: z.boolean().default(true),
 });
 
+export const restoreSnapshotSchema = z.object({
+  snapshotId: z
+    .string()
+    .uuid()
+    .optional()
+    .describe('Specific completed snapshot UUID to restore. Omit to restore the latest completed snapshot for `project`.'),
+  project: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe(
+      'Project UUID, slug, or GitHub owner/repo (e.g. davidchimbueze/personal-portfolio-backup). Required when snapshotId is omitted.'
+    ),
+  destinationDir: z
+    .string()
+    .min(1)
+    .max(500)
+    .optional()
+    .describe(
+      'Local directory to clone the restored repository into (must not exist or must be empty). Defaults to a temporary directory.'
+    ),
+  remoteUrl: z
+    .string()
+    .min(1)
+    .max(500)
+    .optional()
+    .describe('Optional new Git remote URL to set as origin on the restored repository.'),
+  push: z
+    .boolean()
+    .default(false)
+    .describe('When true and remoteUrl is provided, pushes all branches and tags to origin.'),
+  keepBundle: z
+    .boolean()
+    .default(false)
+    .describe('Keep the downloaded .bundle file on disk after cloning.'),
+  dryRun: z
+    .boolean()
+    .default(false)
+    .describe('Read the restore info from the API and show the planned commands without downloading or cloning.'),
+});
+
 export const revalidateTargetsSchema = z.object({
   slugs: z.array(slugSchema).max(100).default([]),
   paths: z
@@ -282,4 +409,11 @@ export const revalidateTargetsSchema = z.object({
   tags: z.array(z.string().min(1).max(100).regex(/^[a-zA-Z0-9:_.-]+$/)).max(50).default([]),
 });
 
-export type SiteMediaKind = z.infer<typeof siteMediaKindSchema>;
+export const updateOffsiteBackupSchema = z.object({
+  dayOfMonth: z
+    .number()
+    .int()
+    .min(1)
+    .max(28)
+    .describe('Day of the month (1-28) when the automated Backblaze B2 offsite backup runs.'),
+});

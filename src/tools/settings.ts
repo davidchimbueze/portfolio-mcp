@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import type { PortfolioClient } from '../client.js';
 import type { ToolRegistrar } from '../guardrails.js';
-import { updateSiteSettingsSchema } from '../schemas.js';
-import type { SiteSettingsDTO } from '../types.js';
+import { publicLayoutSchema, updateSiteSettingsSchema } from '../schemas.js';
+import type { PublicLayoutConfig, SiteSettingsDTO } from '../types.js';
 import { MUTATING, READ_ONLY, runTool } from './shared.js';
 
 export function registerSettingsTools(server: ToolRegistrar, client: PortfolioClient): void {
@@ -27,48 +27,50 @@ export function registerSettingsTools(server: ToolRegistrar, client: PortfolioCl
     {
       title: 'Update site settings',
       description:
-        'Partially updates site settings. The API requires ownerName, headline, bioMd, skills, and contactLinks on every PUT, so this tool reads the current settings and merges your changes before writing. Triggers a manifest rebuild and ISR revalidation.',
+        'Partially updates site settings (owner profile, heroTitle, tagline, bioMd, showBio, availability, skills, contactLinks, SEO, themeAccent, publicLayout, githubInstallationId) via PATCH /api/admin/settings. Triggers a manifest rebuild and ISR revalidation.',
       inputSchema: updateSiteSettingsSchema.partial(),
       annotations: MUTATING,
     },
     async (args) =>
       runTool(async () => {
-        const current = await client.request<SiteSettingsDTO>('/api/admin/settings');
-
-        const merged: z.infer<typeof updateSiteSettingsSchema> = {
-          ownerName: args.ownerName ?? current.ownerName,
-          headline: args.headline ?? current.headline,
-          tagline: args.tagline ?? current.tagline,
-          bioMd: args.bioMd ?? current.bioMd,
-          location: args.location ?? current.location,
-          timezone: args.timezone ?? current.timezone,
-          availabilityStatus: args.availabilityStatus ?? current.availabilityStatus,
-          availabilityNote: args.availabilityNote ?? current.availabilityNote,
-          emailPublic: args.emailPublic ?? current.emailPublic,
-          bookingUrl: args.bookingUrl ?? current.bookingUrl,
-          skills: args.skills ?? current.skills,
-          contactLinks: args.contactLinks ?? current.contactLinks,
-          seoTitle: args.seoTitle ?? current.seoTitle,
-          seoDescription: args.seoDescription ?? current.seoDescription,
-          themeAccent: args.themeAccent ?? current.themeAccent,
-        };
-        if (args.githubInstallationId !== undefined) {
-          merged.githubInstallationId = args.githubInstallationId;
-        }
-
-        const parsed = updateSiteSettingsSchema.safeParse(merged);
-        if (!parsed.success) {
-          throw new Error(`Merged settings are invalid: ${parsed.error.issues[0]?.message ?? 'unknown error'}`);
+        if (Object.keys(args).length === 0) {
+          throw new Error('Provide at least one setting to update.');
         }
 
         const updated = await client.request<SiteSettingsDTO>('/api/admin/settings', {
-          method: 'PUT',
-          body: parsed.data,
+          method: 'PATCH',
+          body: args,
         });
 
         return {
           settings: updated,
           note: 'Settings saved. Manifest rebuilt and ISR revalidation requested.',
+        };
+      })
+  );
+
+  server.registerTool(
+    'settings_layout_update',
+    {
+      title: 'Update public layout configuration',
+      description:
+        'Updates the public portfolio layout skeleton (home sections, header navigation, footer copy/admin link, and writing page header) via PATCH /api/admin/settings/layout. Triggers a manifest rebuild and ISR revalidation.',
+      inputSchema: publicLayoutSchema,
+      annotations: MUTATING,
+    },
+    async (args) =>
+      runTool(async () => {
+        const result = await client.request<{
+          publicLayout: PublicLayoutConfig;
+          updatedAt: string;
+        }>('/api/admin/settings/layout', {
+          method: 'PATCH',
+          body: args,
+        });
+
+        return {
+          ...result,
+          note: 'Public layout saved. Manifest rebuilt and ISR revalidation requested.',
         };
       })
   );

@@ -32,16 +32,18 @@ export function makeFakeClient(handler: (call: RecordedCall) => unknown) {
     async (_url: string, _data: Buffer, _contentType: string) => undefined
   );
   const fetchPublicJson = vi.fn(async () => ({}));
+  const downloadBinary = vi.fn(async (_url: string) => Buffer.alloc(0));
 
   const client = {
     request,
     putToPresignedUrl,
     fetchPublicJson,
+    downloadBinary,
     ensureAwake: vi.fn(async () => undefined),
     apiUrl: testConfig.apiUrl,
   } as unknown as PortfolioClient;
 
-  return { client, request, putToPresignedUrl, fetchPublicJson };
+  return { client, request, putToPresignedUrl, fetchPublicJson, downloadBinary };
 }
 
 export async function connectWith(client: PortfolioClient, config: Config = testConfig) {

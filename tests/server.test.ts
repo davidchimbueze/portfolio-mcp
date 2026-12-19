@@ -29,6 +29,8 @@ const EXPECTED_TOOLS = [
   // media
   'media_list',
   'project_media_upload_file',
+  'project_media_list_github',
+  'project_media_import_github',
   'project_media_update',
   'project_media_reorder',
   'project_media_delete',
@@ -43,13 +45,18 @@ const EXPECTED_TOOLS = [
   'snapshot_list',
   'project_sync_now',
   'snapshot_get_download_url',
+  'snapshot_restore',
   'snapshot_delete',
   'snapshot_prune',
   'sync_queue_list',
   'sync_queue_cancel',
+  'offsite_backup_status',
+  'offsite_backup_schedule_update',
+  'offsite_backup_run',
   // settings
   'settings_get',
   'settings_update',
+  'settings_layout_update',
 ];
 
 const DESTRUCTIVE_TOOLS = [
@@ -71,10 +78,12 @@ const READ_ONLY_TOOLS = [
   'project_list',
   'project_get',
   'media_list',
+  'project_media_list_github',
   'post_list',
   'snapshot_list',
   'snapshot_get_download_url',
   'sync_queue_list',
+  'offsite_backup_status',
   'settings_get',
 ];
 
@@ -86,7 +95,7 @@ describe('MCP registration', () => {
     close = undefined;
   });
 
-  it('registers all 40 tools', async () => {
+  it('registers all 47 tools', async () => {
     const { client } = makeFakeClient(() => {
       throw new Error('No API calls expected during registration');
     });
@@ -95,7 +104,7 @@ describe('MCP registration', () => {
 
     const { tools } = await session.mcp.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([...EXPECTED_TOOLS].sort());
-    expect(tools).toHaveLength(40);
+    expect(tools).toHaveLength(47);
   });
 
   it('marks destructive tools and read-only tools correctly', async () => {

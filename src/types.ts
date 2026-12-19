@@ -12,6 +12,61 @@ export type PublishState = 'draft' | 'published';
 export type ProjectSource = 'github' | 'manual';
 export type SectionKind = 'problem' | 'approach' | 'architecture' | 'outcome' | 'custom';
 export type MediaRole = 'cover' | 'gallery' | 'architecture' | 'avatar' | 'resume' | 'og';
+export type MediaFitMode = 'auto' | 'cover' | 'contain' | 'natural';
+export type MediaFrameBg = 'auto' | 'surface' | 'white' | 'dark' | (string & {});
+export type PublicSectionId = 'hero' | 'about' | 'work' | 'index' | 'writing' | 'contact';
+
+export interface PublicNavItem {
+  id: string;
+  label: string;
+  href: string;
+  enabled: boolean;
+}
+
+export interface PublicSectionConfig {
+  id: PublicSectionId;
+  enabled: boolean;
+  eyebrow?: string;
+  heading?: string;
+  primaryCtaLabel?: string;
+  primaryCtaHref?: string;
+  secondaryCtaLabel?: string;
+  showSecondaryCta?: boolean;
+  showPortrait?: boolean;
+  showAvailability?: boolean;
+  showSkills?: boolean;
+  showSocialLinks?: boolean;
+  itemLimit?: number;
+}
+
+export interface PublicHeaderConfig {
+  showHeadline: boolean;
+  showAvailability: boolean;
+  showContactButton: boolean;
+  contactButtonLabel: string;
+  navItems: PublicNavItem[];
+}
+
+export interface PublicFooterConfig {
+  copyrightText: string;
+  showBackToTop: boolean;
+  backToTopLabel: string;
+  showAdminLink?: boolean;
+  adminLinkLabel?: string;
+}
+
+export interface PublicWritingPageConfig {
+  eyebrow: string;
+  heading: string;
+  subtitle: string;
+}
+
+export interface PublicLayoutConfig {
+  sections: PublicSectionConfig[];
+  header: PublicHeaderConfig;
+  footer: PublicFooterConfig;
+  writingPage?: PublicWritingPageConfig;
+}
 
 export interface ContactLinkDTO {
   label: string;
@@ -21,8 +76,10 @@ export interface ContactLinkDTO {
 export interface SiteSettingsDTO {
   ownerName: string;
   headline: string;
+  heroTitle?: string;
   tagline: string;
   bioMd: string;
+  showBio?: boolean;
   location: string;
   timezone: string;
   availabilityStatus: AvailabilityStatus;
@@ -37,6 +94,7 @@ export interface SiteSettingsDTO {
   avatarUrl: string;
   resumeUrl: string;
   ogImageUrl: string;
+  publicLayout?: PublicLayoutConfig;
   updatedAt: string;
   githubInstallationId?: number | null;
 }
@@ -70,6 +128,10 @@ export interface MediaAssetDTO {
   publicObjectKey: string | null;
   publicUrl: string | null;
   isPublicCover: boolean;
+  width?: number | null;
+  height?: number | null;
+  fitMode?: MediaFitMode;
+  frameBg?: MediaFrameBg;
   createdAt: string;
 }
 
@@ -125,6 +187,7 @@ export interface AdminProjectDTO {
   startedOn: string;
   endedOn: string;
   featured: boolean;
+  homeMetricsLimit?: number;
   sortOrder: number;
   techStack: string[];
   liveUrl: string;
@@ -189,4 +252,21 @@ export interface GitHubReposResponse {
 export interface GitHubBranchesResponse {
   branches: string[];
   defaultBranch: string;
+}
+
+export interface OffsiteBackupStatusDTO {
+  configured: boolean;
+  scheduledEnabled: boolean;
+  missingKeys: string[];
+  bucket: string | null;
+  dayOfMonth: number;
+  cronExpression: string;
+  timezone: string;
+  keepMonths: number;
+  latestPerRepo: boolean;
+  running: boolean;
+  lastExportAt: string | null;
+  lastExportStatus: string | null;
+  lastExportFolder: string | null;
+  lastExportError: string | null;
 }

@@ -25,6 +25,6 @@ export function registerTools(
   registerSectionTools(registrar, client);
   registerMediaTools(registrar, client, config);
   registerPostTools(registrar, client);
-  registerSnapshotTools(registrar, client);
+  registerSnapshotTools(registrar, client, config);
   registerSettingsTools(registrar, client);
 }

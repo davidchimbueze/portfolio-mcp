@@ -1,4 +1,4 @@
-import { readFile, realpath, stat } from 'node:fs/promises';
+import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { isPathWithinRoots } from './guardrails.js';
 import {
@@ -46,6 +46,76 @@ export interface ResolvedUpload {
   absolutePath: string;
 }
 
+async function assertPathWithinRoots(
+  targetPath: string,
+  allowedRoots: string[],
+  label: string
+): Promise<void> {
+  if (allowedRoots.length === 0 || allowedRoots.includes('*')) return;
+
+  // Walk up until an existing ancestor is found so realpath resolves symlinks
+  // even when the leaf directory has not been created yet.
+  let probe = path.resolve(targetPath);
+  const trailing: string[] = [];
+  for (;;) {
+    try {
+      const resolved = await realpath(probe);
+      probe = trailing.length > 0 ? path.join(resolved, ...trailing.reverse()) : resolved;
+      break;
+    } catch {
+      const parent = path.dirname(probe);
+      if (parent === probe) break;
+      trailing.push(path.basename(probe));
+      probe = parent;
+    }
+  }
+
+  const realRoots = await Promise.all(
+    allowedRoots
+      .filter((root) => root !== '*')
+      .map((root) => realpath(root).catch(() => path.resolve(root)))
+  );
+
+  if (!isPathWithinRoots(probe, realRoots)) {
+    throw new Error(
+      `${label} ${path.resolve(targetPath)} is outside the allowed roots (${allowedRoots.join(', ')}). ` +
+        'Set PORTFOLIO_UPLOAD_ROOTS to include its directory, or use "*" to disable the allowlist.'
+    );
+  }
+}
+
+/**
+ * Validates a local restore destination directory: enforces `allowedRoots` and
+ * ensures an existing target is an empty directory so `git clone` will not
+ * clobber existing files.
+ */
+export async function resolveRestoreDestination(
+  destinationDir: string,
+  allowedRoots?: string[]
+): Promise<string> {
+  const absolutePath = path.resolve(destinationDir);
+  if (allowedRoots && allowedRoots.length > 0) {
+    await assertPathWithinRoots(absolutePath, allowedRoots, 'Restore destination');
+  }
+
+  try {
+    const targetStat = await stat(absolutePath);
+    if (!targetStat.isDirectory()) {
+      throw new Error(`Restore destination exists and is not a directory: ${absolutePath}`);
+    }
+    const entries = await readdir(absolutePath);
+    if (entries.length > 0) {
+      throw new Error(`Restore destination is not empty: ${absolutePath}`);
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+      throw error;
+    }
+  }
+
+  return absolutePath;
+}
+
 /**
  * Reads a local file and resolves its filename, MIME type, and size for the
  * presigned-upload flow. Fails before any network call when the file, path, or
@@ -69,19 +139,7 @@ export async function resolveUpload(
   }
 
   if (options.allowedRoots && options.allowedRoots.length > 0) {
-    const realFile = await realpath(absolutePath);
-    const realRoots = await Promise.all(
-      options.allowedRoots
-        .filter((root) => root !== '*')
-        .map((root) => realpath(root).catch(() => path.resolve(root)))
-    );
-    const roots = options.allowedRoots.includes('*') ? ['*'] : realRoots;
-    if (!isPathWithinRoots(realFile, roots)) {
-      throw new Error(
-        `Upload path ${absolutePath} is outside the allowed roots (${options.allowedRoots.join(', ')}). ` +
-          'Set PORTFOLIO_UPLOAD_ROOTS to include its directory, or use "*" to disable the allowlist.'
-      );
-    }
+    await assertPathWithinRoots(absolutePath, options.allowedRoots, 'Upload path');
   }
 
   if (fileStat.size === 0) {
