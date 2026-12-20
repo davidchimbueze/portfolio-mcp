@@ -2,6 +2,7 @@
   "name": "portfolio-mcp",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "description": "Standalone local MCP server for controlling a deployed Personal Portfolio & Backup System.",
   "type": "module",
   "bin": {

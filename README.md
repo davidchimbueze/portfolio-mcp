@@ -238,3 +238,9 @@ The Zod schemas in `src/schemas.ts` and DTOs in `src/types.ts` mirror `packages/
 | `portfolio://manifest` fails | `PORTFOLIO_MANIFEST_URL` not set or points at the Vercel app | Set it to the public storage URL ending in `public-media/public-projects.json` |
 | Upload fails at confirm | Object not in storage | Check bucket credentials and that the presigned PUT succeeded |
 | Import takes long | Smart importer clones and parses the repo | Allow up to 3 minutes; the tool timeout is raised for imports |
+
+---
+
+## License
+
+Apache-2.0 — see [LICENSE](LICENSE).
